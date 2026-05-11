@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>SakuraPhone LNA Test</title>
+  <style>
+    body { font-family: monospace; padding: 1.5rem; background: #1e1e1e; color: #ccc; }
+    button { padding: 8px 18px; margin: 4px; background: #2d2d2d;
+             color: #ccc; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #3a3a3a; }
+    #log { margin-top: 1rem; line-height: 2; font-size: 13px; }
+    .ok   { color: #4ec9b0; }
+    .err  { color: #f48771; }
+    .dim  { color: #666; }
+    .warn { color: #dcdcaa; }
+    .msg  { color: #9cdcfe; }
+  </style>
+</head>
+<body>
+  <b>SakuraPhone Connection Test</b>
+  <div style="font-size:12px; color:#666; margin-bottom:1rem;">
+    Requesting origin: <span id="origin"></span>
+  </div>
+
+  <button onclick="connect()">Connect</button>
+  <button onclick="sendOnline()">Send Online</button>
+  <button onclick="sendOffline()">Send Offline</button>
+  <button onclick="disconnect()">Disconnect</button>
+  <button onclick="clearLog()">Clear</button>
+
+  <div id="log"></div>
+
+<script>
+document.getElementById('origin').textContent = location.origin;
+
+let ws = null;
+
+function log(msg, cls) {
+  const t = new Date().toLocaleTimeString();
+  document.getElementById('log').innerHTML +=
+    `<div class="${cls||'dim'}">[${t}] ${msg}</div>`;
+}
+function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+function connect() {
+  if (ws && ws.readyState <= 1) {
+    log('Already connected or connecting', 'warn'); return;
+  }
+
+  log('Connecting to wss://127.0.0.1:9003 ...', 'warn');
+
+  try { ws = new WebSocket('wss://127.0.0.1:9003'); }
+  catch(e) { log(`❌ Constructor error: ${e.message}`, 'err'); return; }
+
+  const timer = setTimeout(() => {
+    log('❌ Timeout — 5s no response', 'err');
+    log('→ LNA blocking before reaching SakuraPhone', 'err');
+    ws.close();
+  }, 5000);
+
+  ws.onopen = () => {
+    clearTimeout(timer);
+    log('✅ Connected to SakuraPhone', 'ok');
+    log(`→ readyState: ${ws.readyState}`, 'dim');
+  };
+
+  ws.onmessage = (e) => {
+    log(`← SakuraPhone says: ${e.data}`, 'msg');
+  };
+
+  ws.onerror = () => {
+    clearTimeout(timer);
+    log('❌ WebSocket error fired', 'err');
+  };
+
+  ws.onclose = (e) => {
+    clearTimeout(timer);
+    log(`Connection closed — code: ${e.code}`, e.code === 1006 ? 'err' : 'dim');
+    if (e.code === 1006)
+      log('→ Code 1006 = never fully connected = LNA block', 'err');
+    ws = null;
+  };
+}
+
+function send(payload) {
+  if (!ws || ws.readyState !== 1) {
+    log('Not connected — click Connect first', 'err'); return;
+  }
+  const msg = JSON.stringify(payload);
+  ws.send(msg);
+  log(`→ Sent: ${msg}`, 'warn');
+}
+
+// Mimic exact commands SakuraPhone OpenCTI sends
+function sendOnline()  { send({ command: 7, status: 'Online' }); }
+function sendOffline() { send({ command: 7, status: 'Offline' }); }
+
+function disconnect() {
+  if (ws) { ws.close(); log('Disconnected manually', 'dim'); }
+}
+</script>
+</body>
+</html>
