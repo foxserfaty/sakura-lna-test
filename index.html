@@ -24,6 +24,7 @@
   <button onclick="connect()">Connect</button>
   <button onclick="sendOnline()">Send Online</button>
   <button onclick="sendOffline()">Send Offline</button>
+  <button onClick="sendCheckStatus()">Send Check Status</button>
   <button onclick="disconnect()">Disconnect</button>
   <button onclick="clearLog()">Clear</button>
 
@@ -92,7 +93,9 @@ function send(payload) {
 
 // Mimic exact commands SakuraPhone OpenCTI sends
 function sendOnline()  { send({ command: 7, status: 'Online' }); }
-function sendOffline() { send({ command: 7, status: 'Offline' }); }
+function sendOffline() { send({ command: 7, status: 'Offline' }); }  
+function sendCheckStatus() { send({ command: 8 }); }
+
 
 function disconnect() {
   if (ws) { ws.close(); log('Disconnected manually', 'dim'); }
